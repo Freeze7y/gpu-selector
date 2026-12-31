@@ -1,5 +1,5 @@
 {
-  "scope": "Public v2.1.1 binary dependency inventory; exact final EXE hash is provided in the release checksums. License data files excluded.",
+  "scope": "Public v2.2.0 binary dependency inventory; exact final EXE hash is provided in the release checksums. License data files excluded.",
   "qt_build": "Qt 6.11.2 (x86_64-little_endian-llp64 shared (dynamic) release build; by MSVC 2022)",
   "python_x64": "3.12.14",
   "python_x86": "3.13.15",
@@ -97,42 +97,42 @@
     {
       "path": "_bz2.pyd",
       "type": "EXTENSION",
-      "sha256": "e1254c0118a3add01c3b40b95659e6ea32b54a1839d96ac0e950c4de8d95aa49"
+      "sha256": "8d91917ebf2eea3161d3f6b7834935caca29fa368a597392451f356ba9bf74c9"
     },
     {
       "path": "_ctypes.pyd",
       "type": "EXTENSION",
-      "sha256": "1d53cd3abbc940dd3025233795a963ec397ee4a5427284aeda0d1963d94716d7"
+      "sha256": "d56cc8afaabe032fc487efa34055d6c545f347ec250c327f9bdea9451f16a4a3"
     },
     {
       "path": "_decimal.pyd",
       "type": "EXTENSION",
-      "sha256": "7650a1b328e97fd31bf8269197906630698d86e18866187bec256398630071a1"
+      "sha256": "b45ea06e097507c27a0101aad24fac10f5545bbe48dbb7da119b6c03fb90da01"
     },
     {
       "path": "_lzma.pyd",
       "type": "EXTENSION",
-      "sha256": "c91e1e8b8408ea22cff55b32dee68689536767a7d7bd72de6be30ed7bed4240e"
+      "sha256": "e4f4af06100b8483167b895c93527b011f3951eca566153e31a809e2583accce"
     },
     {
       "path": "_socket.pyd",
       "type": "EXTENSION",
-      "sha256": "0bf04771238d41aae86e9e3c279d6774aad2e381cb7280b95a879b26d3153d15"
+      "sha256": "fdb35c6388d9b6c9bfce02650ebc9e5f850d0b43c38297697164fcadcd1c6d5d"
     },
     {
       "path": "_uuid.pyd",
       "type": "EXTENSION",
-      "sha256": "a98b054e4a9a8ae1db6ccca1c8d539f60a580efbc01ee01fb6c41f9ac7503a13"
+      "sha256": "8d84cb4073947764cc2b1aa12d9ddbd6facb6c66fcab28c9febf3da54336b5f7"
     },
     {
       "path": "_wmi.pyd",
       "type": "EXTENSION",
-      "sha256": "d50b7b83806d68e304d652d8223671e9e04c8bd3728d6045e2dedf3789e8ba7d"
+      "sha256": "4aab26fedf038ef850e26fd897ea8d2b1abe5df439e6b5dd8184d60cdffde0e0"
     },
     {
       "path": "libffi-8.dll",
       "type": "BINARY",
-      "sha256": "2623cd5cfcbfe45ed07a49091d5b73f85655c5d12749945a0cc1d0a93cf572d9"
+      "sha256": "1a365c63f47ac55a46ca26a2f9729d53a7638a5269b6f4a626a275f5a35c81c8"
     },
     {
       "path": "probe32/_asyncio.pyd",
@@ -282,17 +282,17 @@
     {
       "path": "python3.dll",
       "type": "BINARY",
-      "sha256": "5321bba2d7f95c6bca9a19fd8e0415ca850b2cf85c8c1711c605f9932e9c2826"
+      "sha256": "bf0a2f67a2d314fe09b50c1e6e074ed207735552241546a7268f5986ab669206"
     },
     {
       "path": "python312.dll",
       "type": "BINARY",
-      "sha256": "baa2a3924bc1309284d0a720ccd213f37002fbda82d5761a61ddee8c4c31f608"
+      "sha256": "2282a411081ddcb1a0ccac97b9bf9cdc1ab2b0d2976a7aeb5b3985096be92597"
     },
     {
       "path": "select.pyd",
       "type": "EXTENSION",
-      "sha256": "56e5cc5a90e8647a0805bfdf10444688c934e68f46f19c27045516dd3d533c3a"
+      "sha256": "d48b91c04f46cfec6820c8dcf0f4a35d06a9be15a3c2858acbba8506a6e32ad9"
     },
     {
       "path": "shiboken6/MSVCP140.dll",
@@ -322,7 +322,7 @@
     {
       "path": "unicodedata.pyd",
       "type": "EXTENSION",
-      "sha256": "dbb5e8f071d322c9edbd9bf24b5360230975235122850bb66cd7da3de18a445d"
+      "sha256": "04eefc99fc8bea486370bd22da9b736cc8dce1d4be73cbb12f4ffbfe62557fda"
     }
   ]
 }

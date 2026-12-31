@@ -151,7 +151,7 @@ class Window(QMainWindow):
             '启用默认高性能 GPU 和按应用指定 GPU 的选项，并打开系统图形设置。',
             None, [('打开系统图形设置', self.open_settings, True)]))
         controls.addWidget(self.card('02  DirectX 默认高性能显卡',
-            '选择全局高性能偏好。通过界面设置时会保留已有的其他 DirectX 全局参数。',
+            '全局高性能偏好不保证每个程序都使用该卡。需要指定显卡时，请到「应用设置」选择 EXE。',
             self.dx_combo, [('应用 DirectX 设置', self.apply_dx, True), ('导出 BAT', lambda: self.export('DX'), False), ('恢复自动选择', self.reset_dx, False)]))
         controls.addWidget(self.card('03  OpenGL 驱动选择',
             '沿用原程序的 ICD 回退方法，同时设置 64 / 32 位驱动。需要管理员权限；首次切换需要重启。Intel 核显不受原方法支持，GLOn12 兼容包可能使其失效。相同 AMD ICD 不能区分具体物理显卡。',
@@ -216,7 +216,7 @@ Python 图形界面与功能扩展，修改日期：2026-09-06。
 
 应用设置
 
-为桌面 EXE 选择 Windows 自动、节能或高性能偏好，并保留其他图形参数。具体物理 GPU 由 Windows 和应用决定；配置后需要退出并重新启动目标程序。未知的 Windows 自定义 GPU 指定不会被误判为自动。
+为桌面 EXE 选择 Windows 自动、节能、高性能或指定显卡，并保留其他图形参数。具体物理 GPU 由 Windows 和应用决定；配置后需要退出并重新启动目标程序。未知的 Windows 自定义 GPU 指定不会被误判为自动。
 在列表中可用 Ctrl / Shift 多选或 Ctrl+A 全选路径，再点击“清除所选路径”统一预览并删除所选图形设置，包括 Auto HDR 和窗口化优化；不删除应用文件。操作前备份、操作后读回验证，可在“备份与日志”恢复。
 
 配置方案

@@ -259,6 +259,8 @@ class ManagementPage(QWidget):
             if failed:
                 details += '\n\n未清除：\n' + '\n\n'.join(path + '\n' + error for _, path, error in failed)
             details += '\n\n当前 GPU 设置未改变；如需恢复已清除的备份文件，请先在回收站还原。'
+            if failed and not succeeded:
+                self.owner.error(RuntimeError(details))
             self.owner.log('清除备份', '部分成功' if failed and succeeded else '失败' if failed else '成功', details)
             self.backup_detail.setPlainText(details)
         except Exception as exc:

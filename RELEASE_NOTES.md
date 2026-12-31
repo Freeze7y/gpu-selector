@@ -1,25 +1,20 @@
-# GPU Selector 2.1.1
+# GPU Selector v2.2.0 · Windows x64 正式版
 
-**正式版 · 2026-09-07 · Windows x64**
+## 2.2.0 — 2026-12-31
 
-基于 [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) 改编，作者 **Freeze7y**，按 **AGPL-3.0** 发布。
+- 在「应用设置」中选择程序的 EXE，再按型号指定显卡。可预览、备份和恢复设置，保留 HDR 等其他图形参数。
+- 配置方案支持保存和恢复指定显卡。目标设备缺失或硬件标识重复时，停止应用该方案。
+- 检查 WorkBuddy 时，如果检测到近期 GPU 崩溃记录，会提示可能的硬件加速保护期。选择器只读检查，不会清除记录。
+- 修复清除备份全部失败时缺少错误弹窗的问题。
 
-## 本次修改
+## 安装与验证
 
-- **备份清除支持多选**：使用 Ctrl / Shift 多选，或在列表内按 Ctrl+A 全选；确认数量与文件清单后逐项移到 Windows 回收站，并显示成功与失败结果。恢复备份仍需单选。
-- **清除所选路径支持多选**：多条路径合并为一次修改预览，沿用自动备份、读回校验及失败恢复。只清除所选路径的图形设置记录，不删除应用文件。多选时禁用单应用偏好操作。
-- 刷新保留仍存在的所选条目，清除后不自动选中其他条目。
+已有用户可在「外观与说明」中检查更新。首次使用可下载 GPUSelector-v2.2.0-windows-x64.exe，便携 ZIP 另附说明和许可证。
 
-2.1.0 用户可在“外观与说明 → 检查更新”安装本版，也可下载 **GPUSelector-v2.1.1-windows-x64.exe** 手动覆盖。设置、方案、备份和日志继续使用原数据目录。
-
-## 发布范围
-
-本次直接构建并发布，**未运行自动化测试、界面烟雾测试或实际清除测试**。仓库中的 255 项通过记录属于 2.1.0，不代表本次新增多选功能已通过测试。Windows 10 实机兼容性仍未验证。
-
-便携 ZIP 附带说明与许可证；源码及 Qt / PySide 对应源码附件供开发者使用。在线更新说明见 [UPDATING.md](https://github.com/Freeze7y/gpu-selector/blob/v2.1.1/docs/UPDATING.md)。
+选择显卡后请完全退出并重新打开目标应用。检查偏好会核对 Windows 配置，实际渲染设备仍取决于应用和驱动。257 项自动化测试通过。Windows 10 实机兼容性尚未验证。
 
 ## English
 
-Stable release adding Ctrl / Shift / Ctrl+A multi-selection for backup cleanup and application-path removal. Backup cleanup uses the Windows Recycle Bin; application-path removal uses a combined preview and backup. Backup restoration and preference editing remain single-selection operations. No tests were run for this release; the 2.1.0 validation record does not cover the new multi-selection behavior.
+Select a specific GPU per desktop EXE, save the selection in profiles, and check for recent WorkBuddy GPU crashes. Backup cleanup now reports complete failures. Restart the target app after applying a preference.
 
-Adapted from [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU), under **AGPL-3.0**. Third-party licenses and corresponding source archives are retained.
+Adapted from [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) under AGPL-3.0. Third-party notices and corresponding Qt and PySide sources are included in the release.

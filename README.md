@@ -1,6 +1,6 @@
 # GPU Selector · 默认显卡选择器
 
-**2.1.1 · 正式版 · Windows x64**
+**2.2.0 · 正式版 · Windows x64**
 
 用 Python 和 PySide6 编写的中文图形界面工具，管理 Windows GPU 偏好、查看当前设置，并通过独立探针检查实际渲染设备。基于 [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) 改编，保留原工具的 Windows 图形设置、DirectX 默认高性能显卡、OpenGL ICD 选择及 BAT 导出功能。
 
@@ -11,7 +11,7 @@
 ## 功能
 
 - **全局设置**：DirectX 默认高性能 GPU、恢复自动选择、32 / 64 位 OpenGL ICD 选择。
-- **按应用管理**：为桌面 EXE 设置自动、节能或高性能偏好；保留 HDR 等其他参数。
+- **按应用管理**：为桌面 EXE 选择自动、节能、高性能或指定显卡；保留 HDR 等其他参数。
 - **清除旧路径**：单选或多选列表条目后，统一预览并清除所选路径的全部图形设置，包括 HDR 等参数；不删除程序文件，可从备份恢复。
 - **实际探针**：分别检测 32 位和 64 位 OpenGL 渲染器；创建 Direct3D 11 默认硬件设备并执行离屏清色及像素回读。
 - **修改预览与恢复**：显示修改前后差异，检测预览期间的外部更改；修改前备份、修改后读回，失败时尝试回滚并校验。
@@ -45,7 +45,7 @@ Win10 优先验证目标为 **22H2 x64**。当前构建依赖的 Qt 6.11 支持 
 
 ## 验证范围与限制
 
-**2.1.1 本次未运行自动化测试、界面烟雾测试或实际清除测试。**以下是 2.1.0 的历史验证记录，不代表新增多选功能已通过测试：
+**2.2.0 已通过 257 项自动化测试。** 检查 WorkBuddy 时会提示近期 GPU 崩溃可能导致的硬件加速保护。以下为 2.1.0 的历史记录。
 
 - **255 项自动化测试**，覆盖注册表操作计划、回滚与恢复、应用偏好、路径与备份清除、GitHub 版本检查、下载校验、更新安装与失败恢复、探针和界面交互。
 - 源码及打包 EXE 的 `--smoke-all` 检查：32 位 OpenGL、64 位 OpenGL、Direct3D 11 三个实际探针均通过，成品测试退出码为 0。
@@ -58,7 +58,7 @@ Win10 优先验证目标为 **22H2 x64**。当前构建依赖的 Qt 6.11 支持 
 使用时请区分以下结果：
 
 - 注册表读回成功表示配置与目标值一致；探针结果只代表该探针进程。不同 API 或应用可以使用不同显卡。
-- 应用页的自动 / 节能 / 高性能由 Windows 决定具体物理 GPU，不提供任意指定某一张卡；应用自行选卡时可能不遵循偏好。请指定真实执行渲染的 EXE，启动器的设置不保证由子进程继承。
+- 应用页的自动 / 节能 / 高性能由 Windows 决定具体物理 GPU。也可按型号指定显卡；应用自行选卡时可能不遵循偏好。请指定真实执行渲染的 EXE，启动器的设置不保证由子进程继承。
 - 原 OpenGL ICD 回退方法受到 Intel 核显 ICD、GLOn12 兼容包和应用自选 GPU 等因素影响；共用 ICD 的显卡不能仅凭 DLL 路径区分。
 - 重启提示只跟踪本工具记录的 OpenGL 修改。睡眠、快速启动关机和系统时钟变化可能使判断不确定；使用 Windows“重启”后再实测。
 - 方案应用前校验用户、电脑、显卡和驱动。驱动更新或硬件变化后请重新保存。未知或 Windows 自定义具体 GPU 的应用项不能转换为方案，可取消包含应用偏好后保存全局方案。
@@ -102,13 +102,13 @@ Get-Content -LiteralPath (Join-Path $gpuSmoke 'results.json')
 
 本项目按 **GNU Affero General Public License v3.0（AGPL-3.0）** 提供，完整文本见 [LICENSE](LICENSE)。以前内部版本中出现的“GPL-3.0”文字为标注错误，本公开版已更正为 AGPL-3.0。第三方组件保留各自许可证；随附 Python 运行时的许可证见 `probe32/LICENSE.txt`，其他随附许可和说明见 `third-party/THIRD_PARTY_NOTICES.md` 及该目录中的许可文件。
 
-Qt / PySide6 6.11.2 按 LGPLv3 使用；对应源码压缩包随 [v2.1.1 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.1.1) 提供。可按本仓库构建步骤重新构建程序，并依第三方说明替换或重建库。本程序按现状提供，不提供担保。
+Qt / PySide6 6.11.2 按 LGPLv3 使用；对应源码压缩包随 [v2.2.0 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.2.0) 提供。可按本仓库构建步骤重新构建程序，并依第三方说明替换或重建库。本程序按现状提供，不提供担保。
 
 ## English
 
 GPU Selector is a Python/PySide6 Windows utility with a Chinese UI. It manages global and per-EXE GPU preferences, previews and backs up changes, and runs separate 32-bit OpenGL, 64-bit OpenGL and Direct3D 11 probes. Download the standalone EXE from [Releases](https://github.com/Freeze7y/gpu-selector/releases); Python is only needed to build from source.
 
-**2.1.1 is a stable release** adding multi-selection to backup cleanup and application-path removal (Ctrl / Shift / Ctrl+A). Backup restoration and preference editing remain single-selection operations. No tests were run for this release; the verification results above are from 2.1.0. GitHub update checks and in-place EXE updates remain available. Startup checks are opt-in and each available update requires confirmation. Stable installations stay on the stable release channel. Settings, profiles and GPU backups are preserved. Actual GPU configuration switching, UAC, post-reboot switching and execution on Windows 10 remain untested; see the [compatibility notes](docs/WINDOWS10_COMPATIBILITY.md). Probe results apply only to the probe process.
+**2.2.0 is a stable release** with per-app GPU selection, profile support and WorkBuddy crash warnings. All 257 automated tests passed. Windows 10 hardware testing remains outstanding.
 
 Adapted on **2026-09-06** from [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU), under **AGPL-3.0**. Third-party components retain their own licenses.
 

@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTextEdit, QVBoxLayout, QWidget)
 
-from app_preferences import PREFERENCES, app_plan, list_app_preferences, normalize_exe
+from app_preferences import adapter_options, PREFERENCES, app_plan, list_app_preferences, normalize_exe
 from gpu_core import (CLASS, backup_identity, dx_plan, dx_reset_plan, gl_plan,
                       gl_preflight, value)
 
@@ -97,6 +97,8 @@ def profile_plan(db, gpus, profile):
         if path.casefold() in seen:
             raise ValueError('方案包含重复应用路径。')
         seen.add(path.casefold())
+        if isinstance(item['preference'], str) and item['preference'] not in adapter_options(gpus):
+            raise ValueError('方案指定的应用显卡缺失或标识重复。')
         plan += app_plan(db, path, item['preference'], require_exists=item['preference'] != 0)
     if not plan:
         raise ValueError('方案没有任何设置。')
@@ -222,7 +224,7 @@ class ProfilesPage(QWidget):
                      'DirectX：' + ('不更改' if profile['dx'] is None else '系统自动' if profile['dx'] == 'auto' else names.get(profile['dx'], profile['dx'])),
                      'OpenGL：' + ('不更改' if profile['gl'] is None else names.get(profile['gl'], profile['gl'])),
                      '应用偏好：' + str(len(profile['apps'])) + ' 项']
-            lines += [item['path'] + ' → ' + PREFERENCES.get(item['preference'], '未知') for item in profile['apps']]
+            lines += [item['path'] + ' → ' + PREFERENCES.get(item['preference'], str(item['preference'])) for item in profile['apps']]
             self.details.setPlainText('\n'.join(lines))
         except Exception as exc:
             self.details.setPlainText('方案不可用：' + str(exc))

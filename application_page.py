@@ -1,11 +1,28 @@
 """Desktop application GPU preference editor."""
+import json, time
+from pathlib import Path
+from datetime import datetime
 from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
     QHeaderView, QVBoxLayout, QWidget)
 
-from app_preferences import PREFERENCES, app_plan, clear_app_plan, list_app_preferences, normalize_exe, preference_state
+from app_preferences import adapter_options, PREFERENCES, app_plan, clear_app_plan, list_app_preferences, normalize_exe, preference_state
 from gpu_core import PREF
+
+
+def wb_warning(path, folder=None):
+    if Path(path).name.lower() != 'workbuddy.exe':
+        return ''
+    try:
+        marker = (folder or Path.home() / '.workbuddy' / 'app') / 'gpu-crash-info.json'
+        info = json.loads(marker.read_text('utf-8-sig'))
+        until = info['lastGpuCrash'] / 1000 + 86400
+        if info['gpuCrashCount'] >= 1 and until >= time.time():
+            return '  WB 近期 GPU 崩溃，可能禁用硬件加速。建议 ' + datetime.fromtimestamp(until).strftime('%m-%d %H:%M:%S') + ' 后完全重启 WB。'
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        pass
+    return ''
 
 
 def text_label(text):
@@ -23,7 +40,7 @@ class ApplicationPage(QWidget):
         self.list_available = True
         box = QVBoxLayout(self)
         box.addWidget(text_label('按应用设置 GPU 偏好'))
-        box.addWidget(text_label('为桌面程序选择系统自动、节能或高性能。具体显卡由 Windows 决定；软件自行选择 GPU 时可能不遵循偏好。应用后请完整退出并重新启动目标程序。'))
+        box.addWidget(text_label('可直接指定显卡。高性能仅表示偏好，部分应用会自行选卡。保存后请完全退出并重启目标程序。'))
         row = QHBoxLayout()
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText('选择游戏或软件实际运行的 .exe 文件')
@@ -33,8 +50,7 @@ class ApplicationPage(QWidget):
         row.addWidget(browse)
         box.addLayout(row)
         self.preference = QComboBox()
-        for mode, label in PREFERENCES.items():
-            self.preference.addItem(label, mode)
+        self.update_choices()
         box.addWidget(self.preference)
         actions = QGridLayout()
         self.apply_button = QPushButton('预览并应用')
@@ -105,8 +121,9 @@ class ApplicationPage(QWidget):
                 path = normalize_exe(path)
             item = self.owner.db.read('HKCU', PREF, path, 64)
             mode, status = preference_state(*item) if item else preference_state(None)
+            status = self.describe(mode, status)
             self.preference.setCurrentIndex(self.preference.findData(mode))
-            self.feedback.setText('当前配置：' + status + '。读到偏好不代表目标程序已使用相应显卡。')
+            self.feedback.setText('当前配置：' + status + '。读到偏好不代表目标程序已使用相应显卡。' + wb_warning(path))
         except Exception as exc:
             self.feedback.setText('读取失败：' + str(exc))
 
@@ -120,8 +137,22 @@ class ApplicationPage(QWidget):
             self.path_edit.setText('')
             self.feedback.setText(f'已选择 {len(self.selected_paths())} 个路径，可统一预览并清除。修改或检查 GPU 偏好请先单选。')
 
+    def update_choices(self):
+        previous = self.preference.currentData() if self.preference.count() else 0
+        self.options = adapter_options(getattr(self.owner, 'gpus', []))
+        self.preference.clear()
+        for mode, label in PREFERENCES.items():
+            self.preference.addItem(label, mode)
+        for did, name in self.options.items():
+            self.preference.addItem('指定 · ' + name + '  (' + did + ')', did)
+        self.preference.setCurrentIndex(self.preference.findData(previous) if previous is not None else -1)
+
+    def describe(self, mode, status):
+        return '指定 · ' + self.options[mode] if mode in self.options else status
+
     def refresh(self):
         try:
+            self.update_choices()
             entries = list_app_preferences(self.owner.db)
             selected = self.selected_paths()
             selected_keys = {path.casefold() for path in selected}
@@ -134,7 +165,7 @@ class ApplicationPage(QWidget):
             selected_rows = []
             restored_current = None
             for row, item in enumerate(entries):
-                status = item['status'] + ('' if item['exists'] else ' · 文件不存在')
+                status = self.describe(item['preference'], item['status']) + ('' if item['exists'] else ' · 文件不存在')
                 for col, raw in enumerate((item['name'], status, item['path'])):
                     cell = QTableWidgetItem(raw)
                     cell.setToolTip(raw)
@@ -193,12 +224,14 @@ class ApplicationPage(QWidget):
             exact_path = path == self.selected_path()
             if not self.owner.refresh():
                 raise ValueError('无法读取最新系统状态，已停止操作。')
+            if isinstance(preference, str) and preference not in adapter_options(self.owner.gpus):
+                raise ValueError('目标显卡缺失或标识重复，请刷新后重新选择。')
             plan = app_plan(self.owner.db, path, preference, require_exists=preference != 0,
                             exact_path=exact_path)
             if self.owner.execute(plan, '应用GPU偏好'):
                 self.refresh()
                 self.load_current(plan[0]['name'], exact_path=True)
-                self.feedback.setText('已应用并读回验证：' + PREFERENCES[preference] + '。请完整退出并重新启动目标程序。')
+                self.feedback.setText('已应用并读回验证：' + self.describe(preference, PREFERENCES.get(preference, '未知')) + '。请完整退出并重新启动目标程序。')
         except Exception as exc:
             QMessageBox.critical(self, '应用偏好未完成', str(exc))
 
@@ -211,8 +244,9 @@ class ApplicationPage(QWidget):
                 path = normalize_exe(path)
             item = self.owner.db.read('HKCU', PREF, path, 64)
             mode, status = preference_state(*item) if item else preference_state(None)
+            status = self.describe(mode, status)
             matches = mode is not None and mode == self.preference.currentData()
-            self.feedback.setText('所选偏好与注册表一致；实际 GPU 请在任务管理器中检查。' if matches
-                                  else '所选偏好与当前配置不一致。当前：' + status)
+            self.feedback.setText(('所选偏好与注册表一致；实际 GPU 请在任务管理器中检查。' if matches
+                                  else '所选偏好与当前配置不一致。当前：' + status) + wb_warning(path))
         except Exception as exc:
             self.feedback.setText('无法确认配置：' + str(exc))

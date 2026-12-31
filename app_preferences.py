@@ -1,5 +1,6 @@
 """Per-desktop-EXE Windows GPU preferences; no registry writes in this module."""
 import ntpath
+import re
 from pathlib import Path
 import winreg as reg
 
@@ -25,6 +26,21 @@ def normalize_exe(path, require_exists=False):
     return path
 
 
+def adapter_id(value):
+    if isinstance(value, str) and re.fullmatch(r'[0-9A-Fa-f]{4}&[0-9A-Fa-f]{4}&[0-9A-Fa-f]{1,8}', value):
+        vendor, device, sub = value.upper().split('&')
+        return f'{vendor}&{device}&{int(sub, 16):X}'
+
+
+def adapter_options(gpus):
+    options = {}
+    for gpu in gpus:
+        did = adapter_id(gpu.get('did'))
+        if did and gpu.get('present', True):
+            options[did] = gpu['name'] if did not in options else None
+    return {k: v for k, v in options.items() if v}
+
+
 def preference_state(raw, kind=reg.REG_SZ):
     """Report unknown/custom values without pretending they are automatic."""
     if raw is None:
@@ -35,7 +51,10 @@ def preference_state(raw, kind=reg.REG_SZ):
     if any(k.strip().lower() in GPU_FIELDS and not sep for k, sep, v in fields):
         return None, '格式异常的 GPU 偏好'
     values = [v.strip() for k, sep, v in fields if sep and k.strip().lower() == 'gpupreference']
-    specific = any(k.strip().lower() == 'specificadapter' and v.strip() for k, sep, v in fields if sep)
+    specific = [v.strip() for k, sep, v in fields if sep and k.strip().lower() == 'specificadapter']
+    if len(specific) == 1 and values == ['1073741824'] and adapter_id(specific[0]):
+        did = adapter_id(specific[0])
+        return did, '指定显卡 · ' + did
     if specific:
         return None, 'Windows 指定 GPU（自定义）'
     if not values:
@@ -47,14 +66,17 @@ def preference_state(raw, kind=reg.REG_SZ):
 
 
 def preference_string(current, preference):
-    if type(preference) is not int or preference not in PREFERENCES:
+    did = adapter_id(preference)
+    if not did and (type(preference) is not int or preference not in PREFERENCES):
         raise ValueError('不支持的应用 GPU 偏好。')
     if current is not None and not isinstance(current, str):
         raise ValueError('应用设置的注册表类型异常，停止修改。')
     # SpecificAdapter is a related GPU override: leaving it would defeat auto/reset.
     fields = [part for part in (current or '').split(';')
               if part and part.partition('=')[0].strip().lower() not in GPU_FIELDS]
-    if preference:
+    if did:
+        fields.extend(['SpecificAdapter=' + did, 'GpuPreference=1073741824'])
+    elif preference:
         fields.append(f'GpuPreference={preference}')
     return ';'.join(fields) + ';' if fields else None
 
