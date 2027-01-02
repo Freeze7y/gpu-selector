@@ -1,6 +1,7 @@
 """Backup, operation history and device health views."""
 import datetime
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, Qt
@@ -8,9 +9,16 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QMessageBox,
     QHBoxLayout, QHeaderView, QLabel, QPushButton, QTabWidget, QTableWidget,
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget)
 
-from gpu_core import GLOBAL, GL, restore_plan
+from gpu_core import GLOBAL, GL, restore_plan, validate_backup
 from backup_cleanup import backup_snapshot, trash_backup
 from system_status import export_logs, health_rows, read_logs, reboot_status
+
+
+class _BackupRegistry:
+    """Share read results only during one list refresh."""
+    def __init__(self, db):
+        self.read = lru_cache(maxsize=1024)(db.read)
+        self.children = lru_cache(maxsize=1)(db.children)
 
 
 def backup_rows(db, backup_dir, gpus):
@@ -18,6 +26,7 @@ def backup_rows(db, backup_dir, gpus):
     if not folder.exists():
         return []
     rows = []
+    snapshot = _BackupRegistry(db)
     for path in folder.glob('*.json'):
         row = dict(path=str(path), time='', label=path.stem, target='未知', eligible=False, error='', order=0)
         try:
@@ -30,7 +39,6 @@ def backup_rows(db, backup_dir, gpus):
             if not isinstance(saved, dict):
                 raise ValueError('备份内容不是对象')
             row['label'] = str(saved.get('label') or path.stem)
-            # restore_plan validates the entire payload and current ownership.
             # A mismatched backup remains visible, with the exact refusal reason.
             targets = []
             for op in saved.get('after', []) if isinstance(saved.get('after'), list) else []:
@@ -47,7 +55,7 @@ def backup_rows(db, backup_dir, gpus):
                 elif isinstance(op.get('name'), str) and op['name'].lower().endswith('.exe'):
                     targets.append('应用 → ' + op['name'])
             row['target'] = '\n'.join(dict.fromkeys(targets)) or 'Windows 图形设置 / 恢复操作'
-            restore_plan(db, path)
+            validate_backup(snapshot, saved)
             row['eligible'] = True
         except Exception as exc:
             row['error'] = str(exc)

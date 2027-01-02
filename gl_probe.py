@@ -3,6 +3,7 @@ import ctypes
 from ctypes import wintypes as w
 import os
 import uuid
+from native_core import invoke
 
 
 def probe():
@@ -20,6 +21,9 @@ def probe():
     if os.name != 'nt':
         result['error'] = '此探测仅支持 Windows。'
         return result
+    native = invoke('probes', {'kind': 'gl', 'limitation': result['limitation']})
+    if native is not None:
+        return native
 
     class PixelFormat(ctypes.Structure):
         _fields_ = [

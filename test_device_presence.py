@@ -39,7 +39,7 @@ class Config:
 
 class PresenceTests(unittest.TestCase):
     def call(self, config):
-        with patch('device_presence.ctypes.WinDLL', return_value=config):
+        with patch('device_presence.system', return_value=None), patch('device_presence.ctypes.WinDLL', return_value=config):
             return present_pci_ids()
     def test_all_multisz_entries_and_case_normalization(self):
         self.assertEqual(self.call(Config()), {'PCI\\A\\1', 'PCI\\B\\2'})

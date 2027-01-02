@@ -1,6 +1,14 @@
 # GPU Selector · 默认显卡选择器
 
-**2.2.0 · 正式版 · Windows x64**
+**2.3.0 · 正式版 · Windows x64**
+
+## 2.3.0 — Rust 后端
+
+- 保留原有面板布局。Rust 负责注册表读写与回滚、显卡枚举、图形探针、应用偏好、方案校验和计划生成、存储、更新下载、安装与回滚。
+- Python/PySide6 保留界面、事件调度、数据转换和 Qt 回收站调用。源码未构建原生模块时保留 Python 回退。
+- 完成 257 项 Python 测试和 5 项 Rust 测试。打包 EXE 的 32/64 位 OpenGL、Direct3D 11、离线许可检查通过。隔离副本从 2.2.0 更新、文件占用重试及启动失败回滚通过。
+- 尚未在 Windows 10 实机测试，也未对真实 GPU 配置执行写入、UAC 提升或重启后切换验证。
+
 
 用 Python 和 PySide6 编写的中文图形界面工具，管理 Windows GPU 偏好、查看当前设置，并通过独立探针检查实际渲染设备。基于 [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) 改编，保留原工具的 Windows 图形设置、DirectX 默认高性能显卡、OpenGL ICD 选择及 BAT 导出功能。
 
@@ -66,6 +74,8 @@ Win10 优先验证目标为 **22H2 x64**。当前构建依赖的 Qt 6.11 支持 
 
 ## 从源码构建
 
+构建前安装 Rust stable x64 MSVC、Visual Studio C++ x86/x64 工具和 Windows SDK。执行 rustup target add i686-pc-windows-msvc 后运行 build.ps1。原生模块源码位于 native/，依赖版本见 Cargo.lock。
+
 源码文件直接放在仓库根目录，独立 x86 探针运行时放在 `probe32/`。使用 **64 位 Python 3.12**，在仓库根目录打开 PowerShell：
 
 ```powershell
@@ -102,13 +112,13 @@ Get-Content -LiteralPath (Join-Path $gpuSmoke 'results.json')
 
 本项目按 **GNU Affero General Public License v3.0（AGPL-3.0）** 提供，完整文本见 [LICENSE](LICENSE)。以前内部版本中出现的“GPL-3.0”文字为标注错误，本公开版已更正为 AGPL-3.0。第三方组件保留各自许可证；随附 Python 运行时的许可证见 `probe32/LICENSE.txt`，其他随附许可和说明见 `third-party/THIRD_PARTY_NOTICES.md` 及该目录中的许可文件。
 
-Qt / PySide6 6.11.2 按 LGPLv3 使用；对应源码压缩包随 [v2.2.0 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.2.0) 提供。可按本仓库构建步骤重新构建程序，并依第三方说明替换或重建库。本程序按现状提供，不提供担保。
+Qt / PySide6 6.11.2 按 LGPLv3 使用；对应源码压缩包随 [v2.3.0 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.3.0) 提供。可按本仓库构建步骤重新构建程序，并依第三方说明替换或重建库。本程序按现状提供，不提供担保。
 
 ## English
 
 GPU Selector is a Python/PySide6 Windows utility with a Chinese UI. It manages global and per-EXE GPU preferences, previews and backs up changes, and runs separate 32-bit OpenGL, 64-bit OpenGL and Direct3D 11 probes. Download the standalone EXE from [Releases](https://github.com/Freeze7y/gpu-selector/releases); Python is only needed to build from source.
 
-**2.2.0 is a stable release** with per-app GPU selection, profile support and WorkBuddy crash warnings. All 257 automated tests passed. Windows 10 hardware testing remains outstanding.
+**2.3.0 ships a Rust backend and the existing PySide6 interface** with per-app GPU selection, profile support and WorkBuddy crash warnings. All 257 automated tests passed. Windows 10 hardware testing remains outstanding.
 
 Adapted on **2026-09-06** from [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU), under **AGPL-3.0**. Third-party components retain their own licenses.
 

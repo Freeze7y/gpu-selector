@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 import winreg as reg
 
-from gpu_core import PREF, operation
+from gpu_core import PREF, operation, _core, _live
+from native_core import invoke, system
 
 PREFERENCES = {0: '系统自动选择', 1: '节能', 2: '高性能'}
 GPU_FIELDS = {'gpupreference', 'specificadapter'}
@@ -47,6 +48,10 @@ def preference_state(raw, kind=reg.REG_SZ):
         return 0, PREFERENCES[0]
     if kind != reg.REG_SZ or not isinstance(raw, str):
         return None, '异常注册表类型'
+    result = invoke('prefs', {'action': 'parse', 'raw': raw})
+    if result is not None:
+        mode, status = result
+        return mode, PREFERENCES.get(mode, status)
     fields = [part.partition('=') for part in raw.split(';') if part]
     if any(k.strip().lower() in GPU_FIELDS and not sep for k, sep, v in fields):
         return None, '格式异常的 GPU 偏好'
@@ -71,6 +76,10 @@ def preference_string(current, preference):
         raise ValueError('不支持的应用 GPU 偏好。')
     if current is not None and not isinstance(current, str):
         raise ValueError('应用设置的注册表类型异常，停止修改。')
+    result = invoke('prefs', {'action': 'merge', 'raw': current or '',
+                              'preference': did or preference})
+    if result is not None:
+        return result['value']
     # SpecificAdapter is a related GPU override: leaving it would defeat auto/reset.
     fields = [part for part in (current or '').split(';')
               if part and part.partition('=')[0].strip().lower() not in GPU_FIELDS]
@@ -89,6 +98,10 @@ def app_plan(db, path, preference, require_exists=False, exact_path=False):
             raise ValueError('应用文件不存在；请重新选择实际的 .exe 文件。')
     else:
         path = normalize_exe(path, require_exists)
+    if _live(db):
+        result = _core('application', name=path, preference=preference, exists=require_exists)
+        if result is not None:
+            return [result]
     old = db.read('HKCU', PREF, path, 64)
     if old is not None and (old[1] != reg.REG_SZ or not isinstance(old[0], str)):
         raise ValueError('应用设置不是字符串，停止修改。')
@@ -99,6 +112,10 @@ def clear_app_plan(db, path):
     # Registry value names are exact paths; normalizing could target another entry.
     if not valid_exe_path(path):
         raise ValueError('请在列表中选择要清除的应用路径。')
+    if _live(db):
+        result = _core('application', name=path, clear=True)
+        if result is not None:
+            return [result]
     old = db.read('HKCU', PREF, path, 64)
     if old is None:
         raise ValueError('该路径的设置记录已不存在，请刷新列表。')
@@ -109,10 +126,16 @@ def clear_app_plan(db, path):
 
 def list_app_preferences(db):
     items = []
-    for name, raw, kind in db.values('HKCU', PREF, 64):
-        if not valid_exe_path(name):
-            continue
-        mode, status = preference_state(raw, kind)
+    rows = [(name, raw, kind) for name, raw, kind in db.values('HKCU', PREF, 64) if valid_exe_path(name)]
+    batch = system('apps', rows=[[n, r if k == reg.REG_SZ and isinstance(r, str) else None] for n,r,k in rows])
+    for i, (name, raw, kind) in enumerate(rows):
+        if batch is None:
+            mode, status = preference_state(raw, kind)
+            exists = Path(name).is_file()
+        else:
+            parsed, exists = batch[i]
+            mode, status = parsed if parsed else preference_state(raw, kind)
+            status = PREFERENCES.get(mode, status)
         items.append(dict(path=name, name=ntpath.basename(name), preference=mode,
-                          status=status, exists=Path(name).is_file(), raw=raw, kind=kind))
+                          status=status, exists=exists, raw=raw, kind=kind))
     return sorted(items, key=lambda item: (item['name'].casefold(), item['path'].casefold()))

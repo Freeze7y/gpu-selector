@@ -1,5 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+cargo build --release --locked --manifest-path native/Cargo.toml --target i686-pc-windows-msvc
+if ($LASTEXITCODE -ne 0) { throw 'Rust x86 build failed' }
+cargo build --release --locked --manifest-path native/Cargo.toml
+if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
 $gpuPython = (Get-Command python -ErrorAction Stop).Source
 & $gpuPython -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }

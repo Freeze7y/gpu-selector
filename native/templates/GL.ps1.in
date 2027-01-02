@@ -1,0 +1,69 @@
+$ErrorActionPreference = 'Stop'
+
+function Apply-RegistryOperation($op) {
+    $hive = if ($op.root -eq 'HKLM') {
+        [Microsoft.Win32.RegistryHive]::LocalMachine
+    } else {
+        [Microsoft.Win32.RegistryHive]::CurrentUser
+    }
+    $view = if ($op.view -eq 64) {
+        [Microsoft.Win32.RegistryView]::Registry64
+    } else {
+        [Microsoft.Win32.RegistryView]::Registry32
+    }
+    $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+    $key = $null
+    try {
+        if ($null -eq $op.value) {
+            $key = $root.OpenSubKey([string]$op.path, $true)
+            if ($null -ne $key) {
+                $key.DeleteValue([string]$op.name, $false)
+                if ($key.GetValueNames() -contains $op.name) {
+                    throw ('Delete verification failed: ' + $op.path + ' / ' + $op.name)
+                }
+            }
+        } else {
+            $kind = [Microsoft.Win32.RegistryValueKind][int]$op.value[1]
+            $data = $op.value[0]
+            switch ([int]$kind) {
+                1 { $data = [string]$data }
+                2 { $data = [string]$data }
+                3 { $data = [byte[]]$data }
+                4 { $data = [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]$data), 0) }
+                7 { $data = [string[]]@($data) }
+                11 { $data = [BitConverter]::ToInt64([BitConverter]::GetBytes([uint64]$data), 0) }
+                default { throw ('Unsupported registry type: ' + $kind) }
+            }
+            $key = $root.CreateSubKey([string]$op.path)
+            $key.SetValue([string]$op.name, $data, $kind)
+            $actual = $key.GetValue([string]$op.name, $null,
+                [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $expectedJson = ConvertTo-Json -InputObject $data -Compress
+            $actualJson = ConvertTo-Json -InputObject $actual -Compress
+            if ($key.GetValueKind([string]$op.name) -ne $kind -or $actualJson -cne $expectedJson) {
+                throw ('Readback verification failed: ' + $op.path + ' / ' + $op.name)
+            }
+        }
+    } finally {
+        if ($null -ne $key) { $key.Dispose() }
+        $root.Dispose()
+    }
+}
+
+try {
+
+$principal = New-Object Security.Principal.WindowsPrincipal(
+    [Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Administrator required. Right-click the BAT and select Run as administrator.'
+}
+$plan = ConvertFrom-Json -InputObject {{DATA}}
+
+foreach ($op in $plan) { Apply-RegistryOperation $op }
+Write-Host 'Registry values written and readback verified. Check runtime GPU in GPU Selector.'
+exit 0
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    [Console]::Error.WriteLine('Operation did not complete; earlier values may have changed. Check GPU Selector.')
+    exit 1
+}

@@ -43,3 +43,4 @@ Desktop.ini
 # probe32 EXE/DLL/ZIP runtime files are intentional distributable source assets.
 # Do not add blanket *.exe, *.dll or *.zip rules.
 !/probe32/*.pyd
+/native/target/

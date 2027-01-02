@@ -1,6 +1,6 @@
 # 第三方组件、许可证与对应源码
 
-适用版本：GPU Selector v2.2.0，Windows x64 主程序与独立 x86 OpenGL 探针。
+适用版本：GPU Selector v2.3.0，Windows x64 主程序与独立 x86 OpenGL 探针。
 
 本程序使用 **Qt / PySide6 / Shiboken 6.11.2**。相关库以动态库形式装入进程，
 本发行采用其 LGPLv3 开源许可选项；库中第三方代码按各自许可证提供。
@@ -79,7 +79,7 @@ bzip2 和 libffi 文字。它们不是完整的 Python 第三方组件清单，�
 
 **与二进制相同 Release 的 Assets 提供以下两个未经修改的官方源码压缩包：**
 
-[v2.2.0 发布页与源码下载](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.2.0)
+[v2.3.0 发布页与源码下载](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.3.0)
 
 | 文件 | SHA-256 |
 |---|---|
@@ -100,3 +100,6 @@ bzip2 和 libffi 文字。它们不是完整的 Python 第三方组件清单，�
 
 Microsoft 条款仅针对其组件，不限制 LGPL 所赋予的 Qt / PySide / Shiboken 权利。
 Qt、Python、Microsoft 等名称与商标归各自权利人；本项目不表示受到其背书。
+
+Rust gpu_native.dll 使用 serde_json、serde_core、itoa、memchr、zmij，随附 MIT 许可见 licenses 下对应版本目录。Rust 标准库许可见 https://github.com/rust-lang/rust/tree/master/LICENSES 。
+Rust 1.100.0 标准库版权与许可见 licenses/rust-1.100.0/COPYRIGHT-library.html 和同目录 licenses。

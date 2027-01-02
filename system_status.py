@@ -1,12 +1,14 @@
 """Read-only device health and local diagnostic history for GPU Selector."""
 from collections import deque
 import ctypes
+from native_core import system
 from ctypes import wintypes
 import datetime
 import json
 import math
 import os
 from pathlib import Path
+from native_core import storage
 import tempfile
 import time
 
@@ -21,6 +23,9 @@ REBOOT_NAME = 'opengl-reboot.json'
 
 def device_status(instance_id):
     """Read a current devnode. No phantom nodes or device changes are requested."""
+    result = system('status', id=instance_id)
+    if result is not None:
+        return result
     cfg = ctypes.WinDLL('cfgmgr32')
     locate = cfg.CM_Locate_DevNodeW
     locate.argtypes = [ctypes.POINTER(wintypes.ULONG), wintypes.LPWSTR, wintypes.ULONG]
@@ -93,6 +98,8 @@ def write_log(data_dir, action, result, details=''):
     entry = dict(time=datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
                  action=str(action), result=str(result), details=str(details))
     path = folder / LOG_NAME
+    if storage('log', path=str(path), data=entry):
+        return path
     with path.open('a', encoding='utf-8', newline='\n') as stream:
         stream.write(json.dumps(entry, ensure_ascii=False) + '\n')
     return path
@@ -105,6 +112,9 @@ def read_logs(data_dir, limit=500):
         return []
     if limit <= 0:
         return []
+    rows = system('logs', path=str(path), limit=limit)
+    if rows is not None:
+        return rows
     with path.open('rb') as stream:
         stream.seek(0, os.SEEK_END)
         size = stream.tell()
@@ -154,6 +164,8 @@ def record_gl_change(data_dir, label, marker=None):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / REBOOT_NAME
     record = dict(schema=1, label=str(label), marker=marker)
+    if storage('save_reboot', path=str(path), data=record):
+        return path
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder,
@@ -172,6 +184,11 @@ def reboot_status(data_dir, marker=None):
     if not path.exists():
         return dict(state='none', text='本工具没有记录需要重启的 OpenGL 修改。')
     try:
+        if marker is None:
+            marker = boot_marker()
+        status = storage('reboot', path=str(path), marker=marker)
+        if status is not None:
+            return status
         if path.stat().st_size > 16384:
             raise ValueError('重启记录过大')
         saved = json.loads(path.read_text(encoding='utf-8'))

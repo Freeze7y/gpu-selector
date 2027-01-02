@@ -10,6 +10,9 @@ import os
 from pathlib import Path
 import sys
 import uuid
+from native_core import invoke
+
+_system_loader = getattr(c, 'WinDLL', None)
 
 
 class Guid(c.Structure):
@@ -75,6 +78,11 @@ def probe():
     if os.name != 'nt':
         result['error'] = '此探测仅支持 Windows。'
         return result
+    # A caller supplying its own DLL loader also owns the COM implementation.
+    if c.WinDLL is _system_loader:
+        native = invoke('probes', {'kind': 'dx', 'limitation': result['limitation']})
+        if native is not None:
+            return native
 
     device, context, dxgi_device, adapter, texture, view, staging = (
         c.c_void_p() for _ in range(7))

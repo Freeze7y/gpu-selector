@@ -54,11 +54,12 @@ class ManagementTests(unittest.TestCase):
         broken = self.backup('broken.json')
         broken.write_text('bad json', encoding='utf-8')
         mismatch = self.backup('old.json')
-        def validate(db, path):
-            if Path(path) == mismatch:
+        mismatch.write_text(json.dumps(dict(label='old', after=[])), encoding='utf-8')
+        def validate(db, saved):
+            if saved['label'] == 'old':
                 raise ValueError('设置已经发生变化')
             return ['plan']
-        with patch('management_page.restore_plan', side_effect=validate):
+        with patch('management_page.validate_backup', side_effect=validate):
             rows = backup_rows(self.owner.db, self.owner.backup_dir, [])
         self.assertEqual(len(rows), 3)
         self.assertTrue(next(r for r in rows if r['path'] == str(good))['eligible'])
@@ -68,7 +69,7 @@ class ManagementTests(unittest.TestCase):
     def test_restore_revalidates_after_refresh_before_delegating(self):
         self.backup()
         plan = ['approved-plan']
-        with patch('management_page.restore_plan', return_value=plan), patch('management_page.health_rows', return_value=[]):
+        with patch('management_page.validate_backup'), patch('management_page.restore_plan', return_value=plan), patch('management_page.health_rows', return_value=[]):
             self.page.refresh_backups()
             self.page.backup_table.selectRow(0)
             self.page.restore_selected()
@@ -78,7 +79,7 @@ class ManagementTests(unittest.TestCase):
 
     def test_restore_rejects_changed_registry_after_list_loaded(self):
         self.backup()
-        with patch('management_page.restore_plan', return_value=['plan']):
+        with patch('management_page.validate_backup'):
             self.page.refresh_backups()
             self.page.backup_table.selectRow(0)
         with patch('management_page.restore_plan', side_effect=ValueError('设置已变化')), patch('management_page.health_rows', return_value=[]):
@@ -90,7 +91,7 @@ class ManagementTests(unittest.TestCase):
     def test_failed_owner_refresh_stops_restore(self):
         self.backup()
         self.owner.refresh.return_value = False
-        with patch('management_page.restore_plan', return_value=['plan']), patch('management_page.health_rows', return_value=[]):
+        with patch('management_page.validate_backup'), patch('management_page.restore_plan', return_value=['plan']), patch('management_page.health_rows', return_value=[]):
             self.page.refresh_backups()
             self.page.backup_table.selectRow(0)
             self.page.restore_selected()

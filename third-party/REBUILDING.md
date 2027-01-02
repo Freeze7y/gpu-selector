@@ -9,6 +9,9 @@ PySide6 和 Shiboken 后重新构建、运行。发行 EXE 没有阻止此操作
 保留 `probe32` 原包与源码。创建自己的虚拟环境并在其中运行：
 
 ```powershell
+rustup target add i686-pc-windows-msvc
+cargo build --locked --release --manifest-path native/Cargo.toml
+cargo build --locked --release --manifest-path native/Cargo.toml --target i686-pc-windows-msvc
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s . -p 'test_*.py'
@@ -20,7 +23,7 @@ python -m venv .venv
 
 ## 使用修改后的 Qt / PySide
 
-1. 从 [同一 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.2.0)
+1. 从 [同一 Release](https://github.com/Freeze7y/gpu-selector/releases/tag/v2.3.0)
    取得 `qtbase-everywhere-src-6.11.2.tar.xz` 与
    `pyside-setup-everywhere-src-6.11.2.tar.xz`，按
    [第三方声明](THIRD_PARTY_NOTICES.md) 中 SHA-256 校验。两包包含其构建脚本。

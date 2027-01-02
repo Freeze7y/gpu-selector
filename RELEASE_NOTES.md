@@ -1,20 +1,12 @@
-# GPU Selector v2.2.0 · Windows x64 正式版
+# GPU Selector v2.3.0 · 正式版
 
-## 2.2.0 — 2026-12-31
+Windows x64 用户可直接下载 GPUSelector-v2.3.0-windows-x64.exe，或从 2.2.0 的“外观与说明 → 检查更新”升级。
 
-- 在「应用设置」中选择程序的 EXE，再按型号指定显卡。可预览、备份和恢复设置，保留 HDR 等其他图形参数。
-- 配置方案支持保存和恢复指定显卡。目标设备缺失或硬件标识重复时，停止应用该方案。
-- 检查 WorkBuddy 时，如果检测到近期 GPU 崩溃记录，会提示可能的硬件加速保护期。选择器只读检查，不会清除记录。
-- 修复清除备份全部失败时缺少错误弹窗的问题。
+## 2.3.0 — Rust 后端
 
-## 安装与验证
+- 保留原有面板布局。Rust 负责注册表读写与回滚、显卡枚举、图形探针、应用偏好、方案校验和计划生成、存储、更新下载、安装与回滚。
+- Python/PySide6 保留界面、事件调度、数据转换和 Qt 回收站调用。源码未构建原生模块时保留 Python 回退。
+- 完成 257 项 Python 测试和 5 项 Rust 测试。打包 EXE 的 32/64 位 OpenGL、Direct3D 11、离线许可检查通过。隔离副本从 2.2.0 更新、文件占用重试及启动失败回滚通过。
+- 尚未在 Windows 10 实机测试，也未对真实 GPU 配置执行写入、UAC 提升或重启后切换验证。
 
-已有用户可在「外观与说明」中检查更新。首次使用可下载 GPUSelector-v2.2.0-windows-x64.exe，便携 ZIP 另附说明和许可证。
-
-选择显卡后请完全退出并重新打开目标应用。检查偏好会核对 Windows 配置，实际渲染设备仍取决于应用和驱动。257 项自动化测试通过。Windows 10 实机兼容性尚未验证。
-
-## English
-
-Select a specific GPU per desktop EXE, save the selection in profiles, and check for recent WorkBuddy GPU crashes. Backup cleanup now reports complete failures. Restart the target app after applying a preference.
-
-Adapted from [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) under AGPL-3.0. Third-party notices and corresponding Qt and PySide sources are included in the release.
+基于 [nethe-GitHub/select_default_GPU](https://github.com/nethe-GitHub/select_default_GPU) 改编，作者 Freeze7y，按 AGPL-3.0 发布。

@@ -1,0 +1,1 @@
+$ErrorActionPreference = 'Stop'; try { $data = (Get-Content -LiteralPath $env:GPU_SELECTOR_SCRIPT | Where-Object { $_.StartsWith('::GPU_DATA:') } | ForEach-Object { $_.Substring(11) }) -join ''; & ([scriptblock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($data)))) } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }

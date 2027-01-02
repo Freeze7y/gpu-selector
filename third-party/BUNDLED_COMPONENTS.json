@@ -1,5 +1,5 @@
 {
-  "scope": "Public v2.2.0 binary dependency inventory; exact final EXE hash is provided in the release checksums. License data files excluded.",
+  "scope": "Public v2.3.0 binary dependency inventory; exact final EXE hash is provided in the release checksums. License data files excluded.",
   "qt_build": "Qt 6.11.2 (x86_64-little_endian-llp64 shared (dynamic) release build; by MSVC 2022)",
   "python_x64": "3.12.14",
   "python_x86": "3.13.15",
@@ -130,6 +130,11 @@
       "sha256": "4aab26fedf038ef850e26fd897ea8d2b1abe5df439e6b5dd8184d60cdffde0e0"
     },
     {
+      "path": "gpu_native.dll",
+      "type": "BINARY",
+      "sha256": "dd4ffd2c6d2245c5c643c5fb6b71f5ae3885250d2e3d0b7d10f258026e6348f4"
+    },
+    {
       "path": "libffi-8.dll",
       "type": "BINARY",
       "sha256": "1a365c63f47ac55a46ca26a2f9729d53a7638a5269b6f4a626a275f5a35c81c8"
@@ -213,6 +218,11 @@
       "path": "probe32/_zoneinfo.pyd",
       "type": "DATA",
       "sha256": "ff8301710f6645e68c81cd296ca9c819fd866825001924257a24fa4ee04e88b2"
+    },
+    {
+      "path": "probe32/gpu_native.dll",
+      "type": "DATA",
+      "sha256": "1acdab6a0eceead466376c3ec2c199aa4618cca5c67767c0cb46392d5757fbef"
     },
     {
       "path": "probe32/libcrypto-3.dll",

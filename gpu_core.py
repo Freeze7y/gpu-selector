@@ -6,6 +6,7 @@ Upstream: https://github.com/nethe-GitHub/select_default_GPU
 import datetime
 import ctypes
 import json
+from native_core import invoke
 import os
 import ntpath
 import re
@@ -21,8 +22,40 @@ GLOBAL = 'DirectXUserGlobalSettings'
 ROOTS = {'HKLM': reg.HKEY_LOCAL_MACHINE, 'HKCU': reg.HKEY_CURRENT_USER}
 
 
+def _core(action, **args):
+    reply = invoke('core', dict(action=action, **args))
+    if reply is None:
+        return None
+    if 'error' in reply:
+        raise ValueError(reply['error'])
+    if 'io' in reply:
+        if reply.get('code'):
+            raise ctypes.WinError(reply['code'])
+        raise OSError(reply['io'])
+    result = reply['result']
+    if action == 'read':
+        return () if result is None else _pair(*result)
+    if action == 'values':
+        return [(name, *_pair(raw, kind)) for name, raw, kind in result]
+    return result
+
+
+def _pair(raw, kind):
+    if isinstance(raw, dict) and 'binary' in raw:
+        raw = bytes(raw['binary']) or None
+    return raw, kind
+
+
+def _live(db):
+    # Keep injected repositories and overridden methods isolated from Win32.
+    return type(db) is Registry and not vars(db)
+
+
 def user_identity():
     """Use the process token, not editable environment variables, for restore ownership."""
+    result = _core('user')
+    if result is not None:
+        return result
     from ctypes import wintypes as wt
     advapi = ctypes.WinDLL('advapi32', use_last_error=True)
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -54,6 +87,10 @@ def user_identity():
 
 
 def backup_identity(db, plan):
+    if _live(db):
+        result = _core('identity', plan=plan)
+        if result is not None:
+            return result
     drivers = {op['path'] for op in plan if op['root'] == 'HKLM' and op['path'].startswith(CLASS + '\\')}
     if any(op['root'] == 'HKLM' and op['path'] == GL for op in plan):
         drivers.update(CLASS + '\\' + key for key in db.children('HKLM', CLASS) if re.fullmatch(r'\d{4}', key))
@@ -65,6 +102,9 @@ def backup_identity(db, plan):
 
 class Registry:
     def read(self, root, path, name, view=64):
+        result = _core('read', root=root, path=path, name=name, view=view)
+        if result is not None:
+            return result or None
         try:
             with reg.OpenKey(ROOTS[root], path, 0, reg.KEY_READ | self.flag(view)) as key:
                 return reg.QueryValueEx(key, name)
@@ -76,6 +116,9 @@ class Registry:
         return reg.KEY_WOW64_64KEY if view == 64 else reg.KEY_WOW64_32KEY
 
     def children(self, root, path):
+        result = _core('children', root=root, path=path)
+        if result is not None:
+            return result
         try:
             with reg.OpenKey(ROOTS[root], path, 0, reg.KEY_READ | self.flag(64)) as key:
                 return [reg.EnumKey(key, i) for i in range(reg.QueryInfoKey(key)[0])]
@@ -83,6 +126,9 @@ class Registry:
             return []
 
     def values(self, root, path, view=64):
+        result = _core('values', root=root, path=path, view=view)
+        if result is not None:
+            return result
         try:
             with reg.OpenKey(ROOTS[root], path, 0, reg.KEY_READ | self.flag(view)) as key:
                 return [reg.EnumValue(key, i) for i in range(reg.QueryInfoKey(key)[1])]
@@ -90,6 +136,9 @@ class Registry:
             return []
 
     def write(self, root, path, name, view, value):
+        op = dict(root=root, path=path, name=name, view=view, value=value)
+        if _core('write', op=op) is not None:
+            return
         if value is None:
             try:
                 with reg.OpenKey(ROOTS[root], path, 0, reg.KEY_SET_VALUE | self.flag(view)) as key:
@@ -114,6 +163,10 @@ def adapters(db, present=None):
     if present is None:
         from device_presence import present_pci_ids
         present = present_pci_ids()
+    if _live(db):
+        result = _core('adapters', present=list(present))
+        if result is not None:
+            return result
     pci_map = {}
     present_keys = set()
     for device in db.children('HKLM', PCI):
@@ -150,11 +203,17 @@ def operation(root, path, name, data, kind=reg.REG_SZ, view=64):
 
 
 def settings_plan():
+    result = _core('settings')
+    if result is not None:
+        return result
     return [operation('HKCU', DX + r'\GraphicsSettings', name, 1, reg.REG_DWORD)
             for name in ('DefaultHighPerfGPUApplicable', 'SpecificGPUOptionApplicable')]
 
 
 def dx_string(current, did):
+    result = invoke('dx', {'current': current, 'did': did})
+    if result is not None:
+        return result
     # Preserve unrelated preferences; change only the original tool's target field.
     fields = [s for s in (current or '').split(';') if s and s.partition('=')[0].strip().lower() != 'highperfadapter']
     if not any(s.partition('=')[0].strip().lower() == 'swapeffectupgradeenable' for s in fields):
@@ -167,6 +226,9 @@ def dx_target(db):
     current = '' if current is None else current
     if not isinstance(current, str):
         raise ValueError('DirectX 全局设置的注册表类型异常，停止操作。')
+    result = invoke('dx', {'current': current})
+    if result is not None:
+        return result
     return next((s.partition('=')[2].strip().upper() for s in current.split(';')
                  if s.partition('=')[0].strip().lower() == 'highperfadapter'), '')
 
@@ -177,6 +239,9 @@ def dx_matches(db, gpu):
 
 def dx_reset_plan(db):
     current = value(db, 'HKCU', PREF, GLOBAL)
+    result = _core('reset', current=current)
+    if result is not None:
+        return result
     if current is not None and not isinstance(current, str):
         raise ValueError('DirectX 全局设置的注册表类型异常，停止操作。')
     fields = [s for s in (current or '').split(';')
@@ -185,6 +250,9 @@ def dx_reset_plan(db):
 
 
 def dx_plan(db, gpu):
+    result = _core('dx', current=value(db, 'HKCU', PREF, GLOBAL), gpu=gpu)
+    if result is not None:
+        return result
     if not gpu.get('present', True):
         raise ValueError('此显卡当前未连接，不能设为 DirectX 目标。')
     if not gpu['did']:
@@ -195,6 +263,10 @@ def dx_plan(db, gpu):
 
 def gl_preflight(gpu):
     """Reject stale/missing driver files before changing system-wide ICD entries."""
+    result = _core('preflight', gl=os.path.expandvars(gpu['gl'] or ''),
+                   gl32=os.path.expandvars(gpu['gl32'] or ''), windir=os.environ.get('WINDIR', ''))
+    if result is not None:
+        return
     for field, bits in [('gl', 64), ('gl32', 32)]:
         raw = gpu[field]
         if not raw:
@@ -215,6 +287,9 @@ def gl_preflight(gpu):
 
 
 def gl_plan(gpus, gpu):
+    result = _core('gl', gpus=gpus, gpu=gpu)
+    if result is not None:
+        return result
     if not gpu.get('present', True):
         raise ValueError('此显卡当前未连接，不能设为 OpenGL 目标。')
     if not gpu['gl'] or not gpu['gl32']:
@@ -237,6 +312,10 @@ def gl_plan(gpus, gpu):
 
 
 def check_plan(db, plan):
+    if _live(db):
+        result = _core('check', plan=plan)
+        if result is not None:
+            return result
     errors = []
     for op in plan:
         actual = db.read(op['root'], op['path'], op['name'], op['view'])
@@ -247,6 +326,11 @@ def check_plan(db, plan):
 
 
 def apply_plan(db, plan, backup_dir, label):
+    if _live(db):
+        result = _core('apply', plan=plan, folder=str(backup_dir), label=label,
+                       stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
+        if result is not None:
+            return Path(result)
     before = []
     for op in plan:
         old = db.read(op['root'], op['path'], op['name'], op['view'])
@@ -256,7 +340,11 @@ def apply_plan(db, plan, backup_dir, label):
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     safe_label = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', str(label))[:80]
     backup = folder / (stamp + '-' + safe_label + '.json')
-    backup.write_text(json.dumps(dict(schema=2, label=label, identity=backup_identity(db, plan), before=before, after=plan), ensure_ascii=False, indent=2), encoding='utf-8')
+    payload = json.dumps(dict(schema=2, label=label, identity=backup_identity(db, plan), before=before, after=plan), ensure_ascii=False, indent=2).encode('utf-8')
+    if len(payload) > 1024 * 1024:
+        raise ValueError('备份超过 1 MB 恢复上限，请分批操作。')
+    with backup.open('xb') as stream:
+        stream.write(payload)
     applied = []
     try:
         for old, op in zip(before, plan):
@@ -289,6 +377,8 @@ def is_app_value(name):
 def validate_operations(plan):
     if not isinstance(plan, list) or not plan or len(plan) > 512:
         raise ValueError('操作列表无效或超过 512 项。')
+    if _core('validate', plan=plan) is not None:
+        return
     seen = set()
     for op in plan:
         if not isinstance(op, dict) or set(op) != {'root', 'path', 'name', 'view', 'value'}:
@@ -320,9 +410,24 @@ def validate_operations(plan):
 
 
 def restore_plan(db, backup):
+    if _live(db):
+        result = _core('restore', path=str(backup))
+        if result is not None:
+            return result
     if Path(backup).stat().st_size > 1024 * 1024:
         raise ValueError('备份文件过大。')
     saved = json.loads(Path(backup).read_text(encoding='utf-8'))
+    return validate_backup(db, saved)
+
+
+def validate_backup(db, saved):
+    before = _core('backup', saved=saved, live=_live(db))
+    if before is not None:
+        if _live(db):
+            return before
+        return _check_backup_state(db, saved, before, saved['after'])
+    if not isinstance(saved, dict):
+        raise ValueError('备份内容不是对象')
     if saved.get('schema') != 2:
         raise ValueError('此备份缺少新版身份和驱动信息，不能自动恢复；原文件可供人工检查。')
     before, after = saved.get('before'), saved.get('after')
@@ -333,6 +438,10 @@ def restore_plan(db, backup):
     for old, new in zip(before, after):
         if tuple(old[k] for k in ('root', 'path', 'name', 'view')) != tuple(new[k] for k in ('root', 'path', 'name', 'view')):
             raise ValueError('备份前后项目不匹配。')
+    return _check_backup_state(db, saved, before, after)
+
+
+def _check_backup_state(db, saved, before, after):
     if saved.get('identity') != backup_identity(db, before):
         raise ValueError('备份不属于当前用户/电脑，或相关显卡驱动已更新，不能自动恢复。')
     if check_plan(db, after):

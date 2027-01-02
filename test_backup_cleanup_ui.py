@@ -45,7 +45,7 @@ class BackupCleanupUITests(unittest.TestCase):
         self.page = management_page.ManagementPage(self.owner)
         self.addCleanup(self.owner.close)
         self.addCleanup(self.page.deleteLater)
-        self.validation_patch = patch('management_page.restore_plan', return_value=['validated'])
+        self.validation_patch = patch('management_page.validate_backup', return_value=['validated'])
         self.validation = self.validation_patch.start()
         self.addCleanup(self.validation_patch.stop)
         self.trash_patch = patch('management_page.trash_backup', side_effect=self.recycle_temporary_fixture)

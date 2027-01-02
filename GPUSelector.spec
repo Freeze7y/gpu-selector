@@ -4,7 +4,7 @@ from pathlib import Path
 
 base = Path(SPECPATH)
 a = Analysis([str(base / 'gpu_selector.py')], pathex=[str(base)],
-             binaries=[], datas=[(str(base / 'gpu.ico'), '.'), (str(base / 'LICENSE'), '.')],
+             binaries=[(str(base / 'native/target/release/gpu_native.dll'), '.')], datas=[(str(base / 'gpu.ico'), '.'), (str(base / 'LICENSE'), '.')],
              hiddenimports=[], hookspath=[], hooksconfig={}, runtime_hooks=[],
              excludes=['PySide6.QtNetwork', 'PySide6.QtSvg', 'PySide6.QtPdf',
                        'PySide6.QtQml', 'PySide6.QtQuick',
@@ -41,6 +41,7 @@ for resource in sorted(notices.rglob('*')):
                               or (resource.parent == notices
                                   and resource.suffix.lower() in {'.md', '.json'})):
         a.datas.append((str(resource.relative_to(base)), str(resource), 'DATA'))
+a.datas.append(('probe32/gpu_native.dll', str(base / 'native/target/i686-pc-windows-msvc/release/gpu_native.dll'), 'DATA'))
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, a.binaries, a.datas, [],
           name='GPU默认显卡选择器', debug=False, bootloader_ignore_signals=False,

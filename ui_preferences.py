@@ -2,6 +2,7 @@
 import json
 import re
 from pathlib import Path
+from native_core import storage
 
 DEFAULTS = {'theme': 'dark', 'font_size': 10}
 LIGHT = {'#101522':'#f3f6fc', '#e8edf8':'#162339', '#79dac8':'#087764',
@@ -19,6 +20,9 @@ LIGHT = {'#101522':'#f3f6fc', '#e8edf8':'#162339', '#79dac8':'#087764',
 def load_preferences(folder):
     try:
         path = Path(folder) / 'ui.json'
+        loaded = storage('settings', path=str(path))
+        if loaded is not None:
+            return loaded
         if path.stat().st_size > 65536:
             return dict(DEFAULTS)
         result = json.loads(path.read_text(encoding='utf-8'))
@@ -37,6 +41,8 @@ def save_preferences(folder, settings):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / 'ui.json'
+    if storage('save_settings', path=str(target), data=settings):
+        return
     temporary = folder / 'ui.json.tmp'
     temporary.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding='utf-8')
     temporary.replace(target)

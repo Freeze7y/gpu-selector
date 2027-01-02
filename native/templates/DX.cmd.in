@@ -1,0 +1,13 @@
+@echo off
+setlocal DisableDelayedExpansion
+REM GPU Selector / AGPL-3.0; adaptation modified 2026-09-06
+REM Source: https://github.com/nethe-GitHub/select_default_GPU
+REM Standalone BAT has no automatic backup. Use the GUI for backup and undo.
+REM DirectX: Applies to the current user; preserves unrelated global preferences.
+set "GPU_SELECTOR_SCRIPT=%~f0"
+set "GPU_SELECTOR_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "GPU_SELECTOR_PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%GPU_SELECTOR_PS%" (echo Windows PowerShell is unavailable. & exit /b 1)
+"%GPU_SELECTOR_PS%" -NoLogo -NoProfile -NonInteractive -EncodedCommand ENCODED
+set "GPU_SELECTOR_EXIT=%errorlevel%"
+endlocal & exit /b %GPU_SELECTOR_EXIT%

@@ -2,7 +2,11 @@
 import datetime
 import json
 from pathlib import Path
+from native_core import storage
 import uuid
+import os
+from gpu_core import _live, _core
+from native_core import system
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QLabel, QLineEdit,
@@ -53,6 +57,9 @@ def read_profile(path):
     path = Path(path)
     if path.stat().st_size > 1024 * 1024:
         raise ValueError('方案文件过大。')
+    profile = system('profile', path=str(path))
+    if profile is not None:
+        return profile
     profile = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(profile, dict) or profile.get('schema') != 1:
         raise ValueError('不支持的方案格式。')
@@ -68,12 +75,25 @@ def read_profile(path):
 def profile_plan(db, gpus, profile):
     if not isinstance(profile, dict) or profile.get('schema') != 1:
         raise ValueError('不支持的方案格式。')
-    if profile.get('fingerprint') != fingerprint(db, gpus):
+    identity = fingerprint(db, gpus)
+    native = storage('scheme', profile=profile, fingerprint=identity,
+            keys=[g['key'] for g in gpus if g.get('present', True)], options=adapter_options(gpus))
+    if profile.get('fingerprint') != identity:
         raise ValueError('当前用户、电脑、显卡或驱动与方案不匹配。请重新检查并保存新方案。')
     dx_key, gl_key = profile.get('dx'), profile.get('gl')
     if (dx_key is not None and not isinstance(dx_key, str)) or (gl_key is not None and not isinstance(gl_key, str)):
         raise ValueError('方案的显卡目标格式无效。')
     by_key = {gpu['key']: gpu for gpu in gpus if gpu.get('present', True)}
+    if native and _live(db):
+        target = by_key.get(gl_key)
+        drivers = dict(windir=os.environ.get('WINDIR', ''))
+        if target:
+            drivers.update({k: os.path.expandvars(target[k] or '') for k in ('gl', 'gl32')})
+        apps = [dict(item, path=normalize_exe(item['path'])) for item in profile['apps']]
+        if len({item['path'].casefold() for item in apps}) != len(apps):
+            raise ValueError('方案包含重复应用路径。')
+        return _core('scheme', dx=by_key.get(dx_key, dx_key), gl=target,
+                     drivers=drivers, gpus=gpus, apps=apps)
     plan = []
     if dx_key == 'auto':
         plan += dx_reset_plan(db)
@@ -112,6 +132,8 @@ def save_profile(folder, profile):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / (uuid.uuid4().hex + '.json')
     # Exclusive creation: duplicate friendly names never overwrite earlier schemes.
+    if storage('save_profile', path=str(target), data=profile):
+        return target
     with target.open('x', encoding='utf-8') as stream:
         json.dump(profile, stream, ensure_ascii=False, indent=2)
     return target

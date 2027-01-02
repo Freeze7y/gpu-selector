@@ -1,5 +1,6 @@
 """Standalone BAT export with Unicode-safe PowerShell registry operations."""
 import base64
+from native_core import system, storage
 import json
 import textwrap
 
@@ -76,10 +77,16 @@ def _ps_json(data):
 
 
 def _encoded(script):
+    encoded = system('encode', script=script)
+    if encoded is not None:
+        return encoded
     return base64.b64encode(script.encode('utf-16le')).decode('ascii')
 
 
 def build_bat(mode, did=None, plan=None):
+    result = storage('bat', mode=mode, did=did, plan=plan)
+    if result is not None:
+        return result
     if mode == 'DX':
         if not did:
             raise ValueError('No PCI hardware ID')

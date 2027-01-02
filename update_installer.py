@@ -4,6 +4,7 @@ import contextlib
 from ctypes import wintypes
 import datetime
 import hashlib
+from native_core import _frozen, invoke, system
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,21 @@ REPLACE_TIMEOUT = 30
 START_TIMEOUT = 30
 
 
+def _native(op, **values):
+    # Only the frozen entry point may install. Source tests use simulated
+    # process identities and file locks, never the real running interpreter.
+    result = invoke('installer', dict(op=op, **values))
+    if result is None:
+        raise RuntimeError('无法加载原生更新模块。')
+    if 'error' in result:
+        raise ValueError(result['error'])
+    return result['data']
+
+
 def _sha256(path):
+    result = system('hash', path=str(path))
+    if result is not None:
+        return result
     digest = hashlib.sha256()
     with Path(path).open('rb') as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
@@ -168,6 +183,10 @@ def install_update(downloaded, sha256, data_dir):
         raise ValueError('源码运行模式不支持覆盖安装；请从发布页下载 EXE。')
     if not isinstance(sha256, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', sha256):
         raise ValueError('新版本 SHA-256 校验值无效。')
+    if _frozen:
+        _native('install', downloaded=str(Path(downloaded).absolute()),
+                sha256=sha256, data_dir=str(Path(data_dir).resolve()))
+        return
     downloaded, target = Path(downloaded).absolute(), Path(sys.executable).absolute()
     _regular(downloaded)
     identity = _regular(target)
@@ -295,6 +314,8 @@ def run_update_helper(jobfile):
     try:
         if not getattr(sys, 'frozen', False):
             raise ValueError('更新助手只能由打包 EXE 运行。')
+        if _frozen:
+            return _native('apply', jobfile=str(Path(jobfile).absolute()))
         job = _load_job(jobfile)
         if Path(sys.executable).resolve() != Path(job['downloaded']):
             raise ValueError('更新助手不是本次下载的 EXE。')
@@ -367,6 +388,8 @@ def run_update_helper(jobfile):
 
 
 def update_data_dir(jobfile):
+    if _frozen:
+        return Path(_native('data', jobfile=str(Path(jobfile).absolute())))
     job = _load_job(jobfile)
     if not getattr(sys, 'frozen', False) or Path(sys.executable).resolve() != Path(job['target']):
         raise ValueError('更新完成参数与当前 EXE 不匹配。')
@@ -375,6 +398,9 @@ def update_data_dir(jobfile):
 
 def mark_update_ready(jobfile):
     """Call from the new window's event loop after Window.show() completes."""
+    if _frozen:
+        _native('ready', jobfile=str(Path(jobfile).absolute()))
+        return
     update_data_dir(jobfile)
     job = _load_job(jobfile)
     if _sha256(job['target']) != job['sha256']:

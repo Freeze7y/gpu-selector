@@ -15,6 +15,8 @@ import re
 import tempfile
 import time
 from urllib.parse import urljoin, urlsplit
+from native_core import invoke
+import native_core
 
 
 REPOSITORY = 'Freeze7y/gpu-selector'
@@ -41,7 +43,20 @@ class UpdateInfo:
     sha256: str
 
 
+def _native(op, **fields):
+    try:
+        result = invoke('update', {'op': op, **fields})
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        raise UpdateError('更新信息无效。') from None
+    if result is not None and 'error' in result:
+        raise UpdateError(result['error'])
+    return result
+
+
 def _version_key(version):
+    native = _native('key', version=version)
+    if native is not None:
+        return tuple(map(int, native['value']))
     match = _VERSION.fullmatch(version) if isinstance(version, str) and len(version) <= 64 else None
     if not match:
         raise UpdateError('版本号格式无效。')
@@ -53,6 +68,8 @@ def _version_key(version):
 def _validate_info(info):
     if not isinstance(info, UpdateInfo):
         raise UpdateError('更新信息无效。')
+    if _native('validate', info=vars(info)) is not None:
+        return
     _version_key(info.version)
     expected_name = f'GPUSelector-v{info.version}-windows-x64.exe'
     if (info.version.startswith('v') or info.tag_name != f'v{info.version}'
@@ -187,8 +204,47 @@ def _get_json(url, deadline, cancel_event=None):
         raise UpdateError('GitHub 返回的更新信息不是有效 JSON。') from None
 
 
+_default_request, _default_json = _request, _get_json
+_Cancel = c.CFUNCTYPE(c.c_int)
+
+
+def _transfer(op, cancel_event, **fields):
+    """Synchronous worker bridge. Keep the callback alive through gpu_update."""
+    lib = native_core._lib
+    if lib is None or _request is not _default_request or _get_json is not _default_json:
+        return None
+    fn = lib.gpu_update
+    fn.argtypes = [c.c_char_p, c.c_size_t, _Cancel]
+    fn.restype = c.c_void_p
+
+    @_Cancel
+    def cancelled():
+        try:
+            return int(cancel_event is not None and cancel_event.is_set())
+        except Exception:
+            return 1
+
+    try:
+        raw = json.dumps(dict(op=op, **fields), ensure_ascii=False).encode()
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        raise UpdateError('更新信息无效。') from None
+    ptr = fn(raw, len(raw), cancelled)
+    if not ptr:
+        raise UpdateError('更新信息无效。')
+    try:
+        result = json.loads(c.string_at(ptr))
+    finally:
+        lib.gpu_free(ptr)
+    if 'error' in result:
+        raise UpdateError(result['error'])
+    return result
+
+
 def check_for_update(current_version, *, cancel_event=None):
     """Return a newer release; stable installations stay on the stable channel."""
+    result = _transfer('check', cancel_event, version=current_version)
+    if result is not None:
+        return UpdateInfo(**result['value']) if result['value'] else None
     current = _version_key(current_version)
     candidates, deadline = [], time.monotonic() + 60
     for page in range(1, 11):
@@ -197,6 +253,15 @@ def check_for_update(current_version, *, cancel_event=None):
         _remaining_ms(deadline, cancel_event)
         if not isinstance(releases, list):
             raise UpdateError('GitHub 更新列表格式无效。')
+        # Validate assets only after all pages have contributed their newest tag.
+        native = _native('page', version=current_version, releases=releases)
+        if native is not None:
+            if native['value'] is not None:
+                release = releases[native['value']]
+                candidates.append((_version_key(release['tag_name']), release))
+            if len(releases) < 100:
+                break
+            continue
         for release in releases:
             if not isinstance(release, dict) or release.get('draft') is not False:
                 continue
@@ -216,6 +281,9 @@ def check_for_update(current_version, *, cancel_event=None):
     if not candidates:
         return None
     release = max(candidates, key=lambda item: item[0])[1]
+    native = _native('select', release=release)
+    if native is not None:
+        return UpdateInfo(**native['value'])
     tag = release['tag_name']
     version = tag.removeprefix('v')
     name = f'GPUSelector-v{version}-windows-x64.exe'
@@ -238,6 +306,11 @@ def check_for_update(current_version, *, cancel_event=None):
 def download_update(info, directory, *, cancel_event=None):
     """Return a verified staged EXE; never modify the installed application."""
     from app_version import VERSION
+    if isinstance(info, UpdateInfo):
+        result = _transfer('download', cancel_event, version=VERSION,
+                           info=vars(info), directory=str(Path(directory)))
+        if result is not None:
+            return Path(result['value'])
     _validate_info(info)
     available, installed = _version_key(info.version), _version_key(VERSION)
     if available <= installed:

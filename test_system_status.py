@@ -132,7 +132,7 @@ class StatusTests(unittest.TestCase):
             return 0
         cfg.CM_Locate_DevNodeW.side_effect = locate
         cfg.CM_Get_DevNode_Status.side_effect = get_status
-        with patch('system_status.ctypes.WinDLL', return_value=cfg):
+        with patch('system_status.system', return_value=None), patch('system_status.ctypes.WinDLL', return_value=cfg):
             row = status.device_status('PCI\\TEST')
         self.assertEqual(row['problem'], 0)
         self.assertFalse(row['disabled'])
@@ -141,7 +141,7 @@ class StatusTests(unittest.TestCase):
     def test_native_devnode_failure_raises_instead_of_showing_started(self):
         cfg = Mock()
         cfg.CM_Locate_DevNodeW.return_value = 13
-        with patch('system_status.ctypes.WinDLL', return_value=cfg):
+        with patch('system_status.system', return_value=None), patch('system_status.ctypes.WinDLL', return_value=cfg):
             with self.assertRaises(OSError):
                 status.device_status('PCI\\TEST')
         cfg.CM_Get_DevNode_Status.assert_not_called()

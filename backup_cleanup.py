@@ -1,5 +1,6 @@
 """Recycle one confirmed backup file, without reading its JSON or changing settings."""
 from pathlib import Path
+from native_core import storage
 import stat
 
 from PySide6.QtCore import QFile
@@ -40,7 +41,7 @@ def trash_backup(backup_dir, snapshot):
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get('path'), str):
         raise ValueError('备份确认记录无效，请重新选择备份。')
     current = backup_snapshot(backup_dir, snapshot['path'])
-    if current != snapshot:
+    if not storage('trash', path=current['path'], snapshot=snapshot, current=current) and current != snapshot:
         raise ValueError('确认期间备份文件或目录发生变化，已停止清除；请刷新后重新选择。')
     file = QFile(Path(current['path']).as_posix())
     if file.moveToTrash() is not True:

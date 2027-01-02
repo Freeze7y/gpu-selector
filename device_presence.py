@@ -1,5 +1,6 @@
 """Read currently present PCI device instances through Windows Configuration Manager."""
 import ctypes
+from native_core import system
 from ctypes import wintypes
 
 CM_GETIDLIST_FILTER_ENUMERATOR = 0x00000001
@@ -10,6 +11,9 @@ CR_BUFFER_SMALL = 0x0000001A
 
 def present_pci_ids():
     """Return uppercase PCI instance IDs; an enumeration failure raises OSError."""
+    result = system('pci')
+    if result is not None:
+        return set(result)
     cfg = ctypes.WinDLL('cfgmgr32')
     get_size = cfg.CM_Get_Device_ID_List_SizeW
     get_size.argtypes = [ctypes.POINTER(wintypes.ULONG), wintypes.LPCWSTR, wintypes.ULONG]
